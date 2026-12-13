@@ -2,6 +2,7 @@
 name = "npkl"
 version = "1.2.0"
 edition = "2024"
+rust-version = "1.85"
 description = "Like npkill, but written in Rust."
 authors = ["Val Saven <val.saven@gmail.com>"]
 license = "MIT"
