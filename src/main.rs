@@ -6,7 +6,6 @@ use indicatif::{ProgressBar, ProgressStyle};
 use libs::print_logo::print_logo;
 use std::fs;
 use std::path::PathBuf;
-use walkdir::WalkDir;
 
 fn main() -> std::io::Result<()> {
     print_logo();
@@ -59,21 +58,9 @@ fn main() -> std::io::Result<()> {
     }
 
     // Fast scan: find all node_modules without calculating sizes
-    let mut paths: Vec<PathBuf> = Vec::new();
-    let mut walk_iter = WalkDir::new(&path).min_depth(1).into_iter();
-    while let Some(entry) = walk_iter.next() {
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(err) => {
-                eprintln!("ERROR: {err}");
-                continue;
-            }
-        };
-
-        if entry.file_type().is_dir() && entry.file_name() == "node_modules" {
-            paths.push(entry.path().to_path_buf());
-            walk_iter.skip_current_dir();
-        }
+    let (paths, scan_errors) = libs::scan::find_node_modules(&path);
+    if scan_errors > 0 {
+        eprintln!("note: {scan_errors} scan error(s), e.g. permission denied");
     }
 
     if paths.is_empty() {
