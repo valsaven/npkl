@@ -8,6 +8,22 @@ use libs::print_logo::print_logo;
 use std::fs;
 use std::path::PathBuf;
 
+/// Delete every listed directory, continuing past failures.
+/// Returns how many succeeded and the (path, error) of each failure.
+fn delete_node_modules<'a>(
+    items: impl IntoIterator<Item = &'a NodeItem>,
+) -> (usize, Vec<(PathBuf, std::io::Error)>) {
+    let mut deleted = 0;
+    let mut errors = Vec::new();
+    for item in items {
+        match fs::remove_dir_all(&item.path) {
+            Ok(()) => deleted += 1,
+            Err(err) => errors.push((item.path.clone(), err)),
+        }
+    }
+    (deleted, errors)
+}
+
 fn main() -> std::io::Result<()> {
     print_logo();
 
@@ -113,10 +129,17 @@ fn main() -> std::io::Result<()> {
     match selection_result {
         Ok(Some(positions)) => {
             println!("Selected items:");
-            for index in &positions {
-                let selected_item = &node_items[*index];
-                println!("{selected_item}");
-                fs::remove_dir_all(&selected_item.path)?;
+            let selected: Vec<_> = positions.iter().map(|i| &node_items[*i]).collect();
+            for item in &selected {
+                println!("{item}");
+            }
+            let (deleted, errors) = delete_node_modules(selected);
+            println!("Deleted {deleted} of {}.", positions.len());
+            for (path, err) in &errors {
+                eprintln!("ERROR: could not delete {}: {err}", path.display());
+            }
+            if !errors.is_empty() {
+                std::process::exit(1);
             }
         }
         Ok(None) => println!("User exited using Esc or q"),
@@ -127,4 +150,42 @@ fn main() -> std::io::Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delete_continues_past_failures() {
+        let root = std::env::temp_dir().join("npkl_delete_test");
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("a")).unwrap();
+        fs::create_dir_all(root.join("b")).unwrap();
+        let missing = root.join("does_not_exist");
+
+        let items = [
+            NodeItem {
+                path: root.join("a"),
+                size: 0,
+            },
+            NodeItem {
+                path: missing.clone(),
+                size: 0,
+            },
+            NodeItem {
+                path: root.join("b"),
+                size: 0,
+            },
+        ];
+        let (deleted, errors) = delete_node_modules(items.iter());
+
+        // Both real directories are removed even though the middle one fails.
+        assert_eq!(deleted, 2);
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].0, missing);
+        assert!(!root.join("a").exists());
+        assert!(!root.join("b").exists());
+        let _ = fs::remove_dir_all(&root);
+    }
 }
