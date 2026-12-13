@@ -13,13 +13,18 @@ fn main() -> std::io::Result<()> {
 
     let mut path: Option<PathBuf> = None;
     let mut sort_by_size = true;
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
-        if arg == "--sort" || arg.starts_with("--sort=") {
-            let value = arg
-                .strip_prefix("--sort=")
+        // Flags are matched on the UTF-8 view; a non-UTF-8 argument falls through
+        // to the positional branch and is kept verbatim as a path.
+        let arg_str = arg.to_str();
+        let is_sort = arg_str == Some("--sort")
+            || arg_str.is_some_and(|s| s.starts_with("--sort="));
+        if is_sort {
+            let value = arg_str
+                .and_then(|s| s.strip_prefix("--sort="))
                 .map(str::to_owned)
-                .or_else(|| args.next())
+                .or_else(|| args.next().and_then(|v| v.into_string().ok()))
                 .unwrap_or_default();
             sort_by_size = match value.as_str() {
                 "size" => true,
@@ -29,7 +34,7 @@ fn main() -> std::io::Result<()> {
                     std::process::exit(2);
                 }
             };
-        } else if arg.starts_with('-') || path.is_some() {
+        } else if arg_str.is_some_and(|s| s.starts_with('-')) || path.is_some() {
             eprintln!("Usage: npkl [path] [--sort size|path]");
             std::process::exit(2);
         } else {
