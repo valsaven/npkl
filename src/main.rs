@@ -1,7 +1,7 @@
 mod libs;
 
 use crate::libs::node_item::NodeItem;
-use dialoguer::{console::Term, theme::ColorfulTheme, MultiSelect};
+use dialoguer::{MultiSelect, console::Term, theme::ColorfulTheme};
 use indicatif::{ProgressBar, ProgressStyle};
 use libs::print_logo::print_logo;
 use std::fs;
