@@ -54,6 +54,33 @@ fn two_positional_args_exit_with_code_2() {
     assert!(String::from_utf8_lossy(&out.stderr).contains("Usage:"));
 }
 
+#[cfg(windows)]
+#[test]
+fn junction_node_modules_is_detected() {
+    let root = std::env::temp_dir().join("npkl_cli_junction");
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(&root).unwrap();
+    let target = root.join("target");
+    std::fs::create_dir_all(&target).unwrap();
+    std::fs::write(target.join("f.txt"), b"x").unwrap();
+    let junction = root.join("node_modules");
+    let out = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J", junction.to_str().unwrap(), target.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "mklink failed");
+
+    // Non-interactive run: detection is proven by the "Total elements" line,
+    // which only appears when at least one node_modules was found.
+    let out = Command::new(npkl()).arg(&root).output().unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        stdout.contains("Total elements:"),
+        "junction node_modules not detected; stdout: {stdout}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn directory_without_node_modules_reports_none() {
     let dir = std::env::temp_dir().join("npkl_cli_test_empty");

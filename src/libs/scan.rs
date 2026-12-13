@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
@@ -17,7 +18,16 @@ pub fn find_node_modules(root: &Path) -> (Vec<PathBuf>, usize) {
             }
         };
 
-        if entry.file_type().is_dir() && entry.file_name() == "node_modules" {
+        if entry.file_name() != "node_modules" {
+            continue;
+        }
+        // walkdir reports symlinks and Windows junctions as symlinks even when
+        // they point at a directory, so resolve those before deciding.
+        let file_type = entry.file_type();
+        let is_dir = file_type.is_dir()
+            || (file_type.is_symlink()
+                && fs::metadata(entry.path()).is_ok_and(|m| m.file_type().is_dir()));
+        if is_dir {
             paths.push(entry.path().to_path_buf());
             // Do not descend: a nested node_modules belongs to this one.
             walk_iter.skip_current_dir();
@@ -76,5 +86,39 @@ mod tests {
         assert_eq!(errors, 0);
         assert!(paths.is_empty());
         let _ = std::fs::remove_dir_all(&parent);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn finds_junction_node_modules_but_not_dangling_ones() {
+        let root = temp_dir("npkl_scan_test_junction");
+        let target = root.join("target");
+        std::fs::create_dir_all(&target).unwrap();
+        let junction = root.join("node_modules");
+        let out = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J", junction.to_str().unwrap(), target.to_str().unwrap()])
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "mklink failed");
+
+        // A junction whose target does not exist must be ignored.
+        std::fs::create_dir_all(root.join("holder")).unwrap();
+        let dangling = root.join("holder").join("node_modules");
+        let out = std::process::Command::new("cmd")
+            .args([
+                "/C",
+                "mklink",
+                "/J",
+                dangling.to_str().unwrap(),
+                root.join("gone").to_str().unwrap(),
+            ])
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "mklink dangling failed");
+
+        let (paths, errors) = find_node_modules(&root);
+        assert_eq!(errors, 0);
+        assert_eq!(paths, vec![junction]);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
