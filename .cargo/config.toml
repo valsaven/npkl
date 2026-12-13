@@ -1,0 +1,5 @@
+# Supply-chain hardening (stabilized in Rust 1.100): dependency versions
+# published more recently than this are skipped during resolution until
+# they had time to be flagged by malware scanners.
+[registry]
+global-min-publish-age = "3 days"
