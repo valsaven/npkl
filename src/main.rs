@@ -3,6 +3,7 @@ mod libs;
 use crate::libs::node_item::NodeItem;
 use dialoguer::{MultiSelect, console::Term, theme::ColorfulTheme};
 use indicatif::{ProgressBar, ProgressStyle};
+use libs::get_path_size::get_path_size;
 use libs::print_logo::print_logo;
 use std::fs;
 use std::path::PathBuf;
@@ -77,12 +78,22 @@ fn main() -> std::io::Result<()> {
     );
 
     let mut node_items = vec![];
+    let mut size_errors = 0usize;
     for path in &paths {
         pb.set_message(path.display().to_string());
-        node_items.push(NodeItem::from_path(path));
+        let (size, errors) = get_path_size(path);
+        size_errors += errors;
+        node_items.push(NodeItem {
+            path: path.clone(),
+            size,
+        });
         pb.inc(1);
     }
     pb.finish_and_clear();
+
+    if size_errors > 0 {
+        eprintln!("note: {size_errors} size error(s), some sizes may be understated");
+    }
 
     println!("Total elements:\n{}\n", node_items.len());
 

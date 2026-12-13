@@ -1,7 +1,6 @@
-use crate::libs::get_path_size::get_path_size;
 use byte_unit::{Byte, UnitType};
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 const VALUE_WIDTH: usize = 8;
 const UNIT_WIDTH: usize = 3;
@@ -9,15 +8,6 @@ const UNIT_WIDTH: usize = 3;
 pub struct NodeItem {
     pub path: PathBuf,
     pub size: u64,
-}
-
-impl NodeItem {
-    pub fn from_path(path: &Path) -> Self {
-        NodeItem {
-            path: path.to_path_buf(),
-            size: get_path_size(path),
-        }
-    }
 }
 
 impl fmt::Display for NodeItem {
