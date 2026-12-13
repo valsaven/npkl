@@ -46,6 +46,7 @@ npkl [path] [--sort size|path]
 
 - `[path]` - Optional target directory to scan. Defaults to the current directory (`.`).
 - `--sort <MODE>` - Controls entry sorting: `size` (largest first, default) or `path` (A-Z).
+- `--` - Treat everything after it as a path; useful for directories whose names start with `-`.
 
 ### Controls
 
