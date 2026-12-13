@@ -119,12 +119,19 @@ fn main() -> std::io::Result<()> {
         node_items.sort_by_key(|item| item.path.clone());
     }
 
+    let term = Term::stderr();
+    if !term.is_term() {
+        // dialoguer would fail with an opaque IO error further down.
+        eprintln!("ERROR: npkl requires an interactive terminal");
+        std::process::exit(2);
+    }
+
     let selection_result = MultiSelect::with_theme(&ColorfulTheme::default())
         .with_prompt("Select with CURSORS and SPACE. Press ENTER to delete\n")
         .items(&node_items)
         .report(false)
         .clear(true)
-        .interact_on_opt(&Term::stderr());
+        .interact_on_opt(&term);
 
     match selection_result {
         Ok(Some(positions)) => {

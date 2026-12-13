@@ -82,6 +82,23 @@ fn junction_node_modules_is_detected() {
 }
 
 #[test]
+fn non_terminal_run_explains_itself() {
+    let dir = std::env::temp_dir().join("npkl_cli_nontty");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("node_modules")).unwrap();
+
+    // Command::output pipes the streams, so npkl sees a non-terminal.
+    let out = Command::new(npkl()).arg(&dir).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(
+        stderr.contains("interactive terminal"),
+        "stderr: {stderr}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn directory_without_node_modules_reports_none() {
     let dir = std::env::temp_dir().join("npkl_cli_test_empty");
     std::fs::create_dir_all(&dir).unwrap();
