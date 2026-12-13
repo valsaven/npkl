@@ -29,6 +29,25 @@ fn invalid_sort_value_exits_with_code_2() {
 }
 
 #[test]
+fn sort_error_shows_the_offending_value() {
+    let out = Command::new(npkl()).args(["--sort", "bogus"]).output().unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("got 'bogus'"), "stderr: {stderr}");
+}
+
+#[test]
+fn double_dash_allows_paths_starting_with_dash() {
+    // Without `--` a "-..." argument is rejected as an unknown flag.
+    let dir = "-npkl-dash-dir";
+    std::fs::create_dir_all(dir).unwrap();
+    let out = Command::new(npkl()).args(["--", dir]).output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("No node_modules found"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn two_positional_args_exit_with_code_2() {
     let out = Command::new(npkl()).args(["a", "b"]).output().unwrap();
     assert_eq!(out.status.code(), Some(2));

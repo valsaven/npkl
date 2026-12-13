@@ -13,14 +13,25 @@ fn main() -> std::io::Result<()> {
 
     let mut path: Option<PathBuf> = None;
     let mut sort_by_size = true;
+    let mut no_more_opts = false;
     let mut args = std::env::args_os().skip(1);
     while let Some(arg) = args.next() {
         // Flags are matched on the UTF-8 view; a non-UTF-8 argument falls through
         // to the positional branch and is kept verbatim as a path.
         let arg_str = arg.to_str();
-        let is_sort = arg_str == Some("--sort")
-            || arg_str.is_some_and(|s| s.starts_with("--sort="));
-        if is_sort {
+        if no_more_opts {
+            if path.is_some() {
+                eprintln!("Usage: npkl [path] [--sort size|path] [--]");
+                std::process::exit(2);
+            }
+            path = Some(PathBuf::from(arg));
+            continue;
+        }
+        if arg_str == Some("--") {
+            no_more_opts = true;
+            continue;
+        }
+        if arg_str == Some("--sort") || arg_str.is_some_and(|s| s.starts_with("--sort=")) {
             let value = arg_str
                 .and_then(|s| s.strip_prefix("--sort="))
                 .map(str::to_owned)
@@ -29,13 +40,13 @@ fn main() -> std::io::Result<()> {
             sort_by_size = match value.as_str() {
                 "size" => true,
                 "path" => false,
-                _ => {
-                    eprintln!("ERROR: --sort expects 'size' or 'path'");
+                other => {
+                    eprintln!("ERROR: --sort expects 'size' or 'path', got '{other}'");
                     std::process::exit(2);
                 }
             };
         } else if arg_str.is_some_and(|s| s.starts_with('-')) || path.is_some() {
-            eprintln!("Usage: npkl [path] [--sort size|path]");
+            eprintln!("Usage: npkl [path] [--sort size|path] [--]");
             std::process::exit(2);
         } else {
             path = Some(PathBuf::from(arg));
