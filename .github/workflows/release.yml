@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+    - uses: actions/checkout@v5
+    - name: Build
+      run: cargo build --release --locked
+    - name: Archive
+      shell: bash
+      run: |
+        triple="$(rustc -Vv | sed -n 's/^host: //p')"
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          cp "target/release/npkl.exe" "npkl-$triple.exe"
+        else
+          cp "target/release/npkl" "npkl-$triple"
+        fi
+        tar czf "npkl-$triple.tar.gz" "npkl-$triple"*
+    - name: Upload
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.ref_name }}
+      run: |
+        gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --generate-notes
+        gh release upload "$TAG" npkl-*.tar.gz --clobber
