@@ -30,7 +30,10 @@ fn invalid_sort_value_exits_with_code_2() {
 
 #[test]
 fn sort_error_shows_the_offending_value() {
-    let out = Command::new(npkl()).args(["--sort", "bogus"]).output().unwrap();
+    let out = Command::new(npkl())
+        .args(["--sort", "bogus"])
+        .output()
+        .unwrap();
     assert_eq!(out.status.code(), Some(2));
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("got 'bogus'"), "stderr: {stderr}");
@@ -65,7 +68,13 @@ fn junction_node_modules_is_detected() {
     std::fs::write(target.join("f.txt"), b"x").unwrap();
     let junction = root.join("node_modules");
     let out = std::process::Command::new("cmd")
-        .args(["/C", "mklink", "/J", junction.to_str().unwrap(), target.to_str().unwrap()])
+        .args([
+            "/C",
+            "mklink",
+            "/J",
+            junction.to_str().unwrap(),
+            target.to_str().unwrap(),
+        ])
         .output()
         .unwrap();
     assert!(out.status.success(), "mklink failed");
@@ -91,10 +100,7 @@ fn non_terminal_run_explains_itself() {
     let out = Command::new(npkl()).arg(&dir).output().unwrap();
     assert_eq!(out.status.code(), Some(2));
     let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.contains("interactive terminal"),
-        "stderr: {stderr}"
-    );
+    assert!(stderr.contains("interactive terminal"), "stderr: {stderr}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
