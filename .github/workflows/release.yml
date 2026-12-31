@@ -12,26 +12,91 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - os: ubuntu-latest
+            name: linux-x64-gnu
+          - os: windows-latest
+            name: win-x64-msvc
+          - os: macos-latest
+            name: macos-arm64
     steps:
     - uses: actions/checkout@v5
     - name: Build
       run: cargo build --release --locked
-    - name: Archive
-      shell: bash
-      run: |
-        triple="$(rustc -Vv | sed -n 's/^host: //p')"
-        if [ "$RUNNER_OS" = "Windows" ]; then
-          cp "target/release/npkl.exe" "npkl-$triple.exe"
-        else
-          cp "target/release/npkl" "npkl-$triple"
-        fi
-        tar czf "npkl-$triple.tar.gz" "npkl-$triple"*
-    - name: Upload
+    - name: Upload binary
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
-        TAG: ${{ github.ref_name }}
       run: |
-        gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --generate-notes
-        gh release upload "$TAG" npkl-*.tar.gz --clobber
+        version="${GITHUB_REF_NAME#v}"
+        name="npkl-$version-${{ matrix.name }}"
+        src="target/release/npkl"
+        if [ "$RUNNER_OS" = "Windows" ]; then name="$name.exe"; src="target/release/npkl.exe"; fi
+        cp "$src" "$name"
+        # The release may already exist (re-run); create it only if missing.
+        gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes 2>/dev/null || true
+        gh release upload "$GITHUB_REF_NAME" "$name" --clobber
+
+  publish:
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v5
+      with:
+        fetch-depth: 0
+    - name: Write release notes and drop legacy assets
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        tag="$GITHUB_REF_NAME"
+        version="${tag#v}"
+
+        # Previous release tag, excluding the current one (a moved tag can
+        # otherwise resolve to itself).
+        prev="$(git describe --tags --abbrev=0 --exclude "$tag" "$tag^" 2>/dev/null || true)"
+        range="${prev:+$prev..}$tag"
+
+        subjects="$(git log --no-merges --format=%s "$range")"
+        emit() {
+          local matched
+          matched="$(printf '%s\n' "$subjects" | grep -E "^$2" | sed -E 's/^[a-z]+(\([^)]*\))?!?:[[:space:]]*//' || true)"
+          [ -z "$matched" ] && return 0
+          printf '\n### %s\n\n' "$1"
+          printf '%s\n' "$matched" | sed 's/^/- /'
+        }
+
+        {
+          echo "## What's Changed"
+          emit "🚀 Features" 'feat'
+          emit "🐛 Bug Fixes" 'fix'
+          emit "⚡ Performance & Optimization" 'perf'
+          emit "🛠️ Refactoring" 'refactor|style'
+          emit "🧪 Testing" 'test'
+          emit "📝 Documentation" 'docs'
+          emit "📦 Maintenance & Dependencies" 'chore|ci|build'
+          if [ -n "$prev" ]; then
+            printf '\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n' \
+              "$GITHUB_REPOSITORY" "$prev" "$tag"
+          fi
+        } > body.md
+
+        gh release edit "$tag" --notes-file body.md
+
+        # Remove workflow-owned assets that do not match the current naming.
+        expected="npkl-$version-linux-x64-gnu npkl-$version-win-x64-msvc.exe npkl-$version-macos-arm64"
+        gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq '.assets[].name' |
+          while IFS= read -r asset; do
+            case "$asset" in npkl-*) ;; *) continue ;; esac
+            case " $expected " in *" $asset "*) continue ;; esac
+            # The API intermittently answers 500 on deletes; retry, then warn.
+            deleted=""
+            for attempt in 1 2 3; do
+              if gh release delete-asset "$tag" "$asset" -y 2>/dev/null; then
+                deleted=1
+                break
+              fi
+              sleep 5
+            done
+            [ -n "$deleted" ] || echo "::warning::could not delete legacy asset $asset"
+          done
