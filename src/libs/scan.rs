@@ -96,7 +96,13 @@ mod tests {
         std::fs::create_dir_all(&target).unwrap();
         let junction = root.join("node_modules");
         let out = std::process::Command::new("cmd")
-            .args(["/C", "mklink", "/J", junction.to_str().unwrap(), target.to_str().unwrap()])
+            .args([
+                "/C",
+                "mklink",
+                "/J",
+                junction.to_str().unwrap(),
+                target.to_str().unwrap(),
+            ])
             .output()
             .unwrap();
         assert!(out.status.success(), "mklink failed");

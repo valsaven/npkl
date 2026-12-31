@@ -34,18 +34,20 @@ cd npkl
 cargo build --release
 ```
 
-*Note: The `release` profile already enables `strip`, `lto`, and `codegen-units = 1` for a minimal binary footprint (~396 KB).*
+*Note: The `release` profile already enables `strip`, `lto`, and `codegen-units = 1` for a minimal binary footprint (~458 KB).*
 
 ## Usage
 
 ```bash
-npkl [path] [--sort size|path]
+npkl [path] [--sort size|path] [-y|--yes]
 ```
 
 ### Options
 
 - `[path]` - Optional target directory to scan. Defaults to the current directory (`.`).
 - `--sort <MODE>` - Controls entry sorting: `size` (largest first, default) or `path` (A-Z).
+- `-y, --yes` - Delete all found directories without asking. Skips the interactive menu, so it also works without a terminal (e.g. in CI/CD).
+- `-h, --help`, `-V, --version` - Print help and version.
 - `--` - Treat everything after it as a path; useful for directories whose names start with `-`.
 
 ### Controls
