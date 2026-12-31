@@ -13,8 +13,8 @@ repository = "https://github.com/valsaven/npkl"
 [dependencies]
 byte-unit = "5.2.0"
 dialoguer = "0.12.0"
-indicatif = "0.17"
-walkdir = "2.5.0"
+indicatif = "0.18"
+walkdir = "3"
 
 [profile.release]
 strip = true
