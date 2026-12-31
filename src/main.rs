@@ -116,7 +116,7 @@ fn main() -> std::io::Result<()> {
     if sort_by_size {
         node_items.sort_by_key(|item| std::cmp::Reverse(item.size));
     } else {
-        node_items.sort_by_key(|item| item.path.clone());
+        node_items.sort_by(|a, b| a.path.cmp(&b.path));
     }
 
     let term = Term::stderr();
