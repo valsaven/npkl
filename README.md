@@ -34,7 +34,7 @@ cd npkl
 cargo build --release
 ```
 
-*Note: The `release` profile already enables `strip`, `lto`, and `codegen-units = 1` for a minimal binary footprint (~396 KB).*
+*Note: The `release` profile already enables `strip`, `lto`, and `codegen-units = 1` for a minimal binary footprint (~458 KB).*
 
 ## Usage
 
